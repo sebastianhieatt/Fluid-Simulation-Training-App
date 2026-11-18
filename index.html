@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fluid Sim Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav id="sidebar">
+  <h1>Fluid Sim Trainer</h1>
+  <p class="subtitle">A workbook for a tilting water tank on a round ESP32 screen.</p>
+  <figure class="screen">
+    <div class="dial" id="dial">
+      <canvas id="fluid" width="336" height="336" aria-label="Water in a round tank, simulated with FLIP."></canvas>
+      <span class="knob" id="knob" role="slider" tabindex="0" aria-label="Device angle" aria-valuemin="-180" aria-valuemax="180" aria-valuenow="0"></span>
+    </div>
+    <figcaption><b>Fig. 0</b>Drag the ball to turn the device. The water is a FLIP sim in the device's frame, like yours.</figcaption>
+  </figure>
+  <button id="review-btn"></button>
+  <details id="toc-wrap" open><summary>All lessons</summary><div id="toc"></div></details>
+  <div class="tools">
+    <button id="key-btn" class="subtle">Claude API key</button>
+    <button id="reset-btn" class="subtle">Reset progress</button>
+  </div>
+</nav>
+<main id="main"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script src="content.js"></script>
+<script src="app.js"></script>
+<script src="sim.js"></script>
+</body>
+</html>
