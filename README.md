@@ -7,10 +7,10 @@ The course is two projects. Each project is split into milestones: lessons to pa
 ## Run
 
 ```sh
-open index.html
+node server.js      # then open http://localhost:8000
 ```
 
-No install or server needed. Math rendering (KaTeX) loads from a CDN, so it needs internet; without it, equations show as raw LaTeX.
+Progress is saved to `progress.json` in this folder (git ignores it), with a copy in the browser's storage as a backup. The server needs only Node, no installs, and only accepts connections from this computer. `open index.html` still works, but then progress lives only in that browser. The Claude API key always stays in browser storage, never in the file. Math rendering (KaTeX) loads from a CDN, so it needs internet; without it, equations show as raw LaTeX.
 
 ## Long answers (AI grading)
 
@@ -21,6 +21,8 @@ Most lessons end with an "Explain it" prompt: either an explanation or a word pr
 - corrections to wrong claims
 - missing points
 - lessons to relearn or study next
+
+Every grading is saved with your progress, including your answer. Under each prompt the latest result stays open, older attempts are folded with their date and score, and the box is pre-filled with your last answer so you can revise it.
 
 Each grading is one API call, billed to your key at a few cents at most. The key is stored only in this browser's localStorage and is sent only to `api.anthropic.com`. Without a key, the button shows the key points and suggested lessons instead.
 
@@ -42,9 +44,11 @@ Each grading is one API call, billed to your key at a few cents at most. The key
 4. Make it look like water: reflection, refraction, Fresnel, absorption
 5. 3D on the board: fitting the renderer on the ESP32-S3 (final)
 
+After its theory lessons, each milestone has 2–4 **Code:** lessons with no theory, only the build broken into steps. Each one names the file and function signatures to write, the steps inside the function, the test to add and what "done" means, plus a quiz on the exact code and a Claude-graded "write this function" prompt. Together they cover every line of the milestone's rubric. A milestone's `buildDays` now counts only putting the pieces together, the README and the video.
+
 ## Deadline and pacing
 
-Set a due date on a project's page. The app spreads the work evenly up to 90% of the time you have, keeping the last 10% spare: one unit per lesson, a few units per build, and a readiness exam. Every lesson is scheduled before the final build. The sidebar shows whether you're on track or how many days behind you are. The readiness exam asks one random question from every required lesson; pass it with 80% before you start the final build.
+Set a due date on a project's page, and optionally on single milestones in its table. Between two due dates the app spreads the work evenly up to 90% of that stretch, keeping the last 10% spare: one unit per lesson, a few units per build, and a readiness exam. Every lesson is scheduled before the final build. The sidebar shows whether you're on track or how many days behind you are. The readiness exam asks one random question from every required lesson; pass it with 80% before you start the final build.
 
 ## Grading a GitHub repo
 
@@ -57,17 +61,20 @@ The grade is saved with the commit it read. Claude can't run your code or see yo
 
 ## Add content
 
-Edit `content.js`. Lessons live in `window.CURRICULUM`; `window.PROJECTS` (at the end) lists which lessons each milestone needs, its build spec, rubric and `buildDays`. Every lesson must be in exactly one milestone. Each lesson is `{id, title, body, links, quiz}`. Quiz items look like this:
+Edit `content.js`. Lessons live in `window.CURRICULUM`; `window.PROJECTS` (at the end) lists which lessons each milestone needs, its build spec, rubric and `buildDays`. Every lesson must be in exactly one milestone. Each lesson is `{id, title, topics, body, links, quiz}`; `topics` is the "What you should understand" list shown above the reading. Quiz items look like this:
 
 ```js
 { q: 'Question', choices: ['right', 'wrong', 'wrong'], answer: 0, explain: 'why' }
 { q: 'Question', numeric: 4, tol: 0.1, explain: 'why' }
+{ q: 'Type the command', typed: [/^git add (-A|\.)$/], show: 'git add -A', explain: 'why' }
+{ q: 'Type the C line', typed: loose('x = i - dt0 * u[IX(i,j)];'), show: 'x = i - dt0 * u[IX(i,j)];' }
+{ q: 'Put these in order', order: ['first step', 'second step', 'third step'], explain: 'why' }
 ```
 
-Choices are shuffled when shown, so the right answer can go first. A long-answer prompt goes in a lesson's `long` array:
+Choices and steps are shuffled when shown, so write them right answer first / in the right order. Typed answers ignore extra spaces; `loose(...)` (top of `content.js`) turns model code lines into regexes that also ignore spaces and accept `2`, `2.0` or `2.0f` for numbers. Append new questions to the end of a lesson's `quiz`: question ids are their position, so inserting would mix up saved "missed" questions. A long-answer prompt goes in a lesson's `long` array:
 
 ```js
-long: [{ prompt: 'Explain…', points: ['key point', ...], related: ['lesson-id', ...] }]
+long: [{ prompt: 'Explain…', points: ['key point', ...], related: ['lesson-id', ...], code: true /* optional: code box, Claude checks the code */ }]
 ``` Write math as `\( inline \)` or `$$ display $$` inside `R\`...\`` strings.
 
 Check the content after editing:
@@ -75,4 +82,5 @@ Check the content after editing:
 ```sh
 node test/check-content.js
 node test/check-sim.js   # sidebar water demo: tilt response and idle stop
+node test/check-server.js  # progress.json save/load
 ```

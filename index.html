@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fluid Sim Trainer</title>
+<meta name="description" content="A workbook that teaches you to build a FLIP water tank simulation on a round ESP32-S3 AMOLED, steered by its motion sensor.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap">
@@ -19,7 +20,7 @@
       <canvas id="fluid" width="336" height="336" aria-label="Water in a round tank, simulated with FLIP."></canvas>
       <span class="knob" id="knob" role="slider" tabindex="0" aria-label="Device angle" aria-valuemin="-180" aria-valuemax="180" aria-valuenow="0"></span>
     </div>
-    <figcaption><b>Fig. 0</b>Drag the ball to turn the device. The water is a FLIP sim in the device's frame, like yours.</figcaption>
+    <figcaption><b>Fig. 0</b>Drag the ball to turn the device. The water is a FLIP sim in the device’s frame, like yours.</figcaption>
   </figure>
   <button id="review-btn"></button>
   <details id="toc-wrap" open><summary>All lessons</summary><div id="toc"></div></details>

@@ -16,6 +16,7 @@ for (const m of C) {
     assert(l.body && l.links.length >= 1, `${l.id}: needs body and >=1 link`);
     for (const k of l.links) assert(/^https?:\/\//.test(k.url), `${l.id}: bad url ${k.url}`);
     assert(l.quiz.length >= 3, `${l.id}: needs >=3 questions`);
+    assert(Array.isArray(l.topics) && l.topics.length >= 3 && l.topics.every(t => typeof t === 'string' && t.length > 5), `${l.id}: needs >=3 topics`);
     (l.long || []).forEach((it, i) => {
       const where = `${l.id}~${i}`;
       assert(it.prompt && it.points.length >= 3, `${where}: needs prompt and >=3 key points`);
@@ -27,6 +28,15 @@ for (const m of C) {
       if ('numeric' in q) {
         assert(Number.isFinite(q.numeric), `${where}: numeric not a number`);
         assert(grade(q, String(q.numeric)), `${where}: own answer fails grading`);
+      } else if ('typed' in q) {
+        assert(q.typed.length && q.typed.every(re => re instanceof RegExp), `${where}: typed needs regexes`);
+        assert(q.show && grade(q, q.show), `${where}: shown answer fails grading`);
+        assert(grade(q, '  ' + q.show.replace(/ /g, '   ') + ' '), `${where}: extra spaces should pass`);
+        assert(!grade(q, '') && !grade(q, 'nope'), `${where}: accepts junk`);
+      } else if ('order' in q) {
+        assert(q.order.length >= 3 && new Set(q.order).size === q.order.length, `${where}: needs >=3 distinct steps`);
+        const ids = q.order.map((_, k) => k);
+        assert(grade(q, ids.join(',')) && !grade(q, ids.slice().reverse().join(',')) && !grade(q, ''), `${where}: order grading wrong`);
       } else {
         assert(Array.isArray(q.choices) && q.choices.length >= 2, `${where}: needs >=2 choices`);
         assert(Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.choices.length, `${where}: answer index out of range`);
@@ -42,6 +52,9 @@ assert(!grade({ numeric: 4, tol: 0 }, '4.1'));
 assert(!grade({ numeric: 4 }, ''));
 assert(!grade({ numeric: 4 }, 'abc'));
 assert(grade({ numeric: 396, tol: 3 }, '398'));
+const tq = { typed: [/^git add -A$/] };
+assert(grade(tq, ' git   add -A ') && !grade(tq, 'GIT ADD -A'), 'typed: spacing ignored, case kept');
+assert(!grade({ order: ['a', 'b', 'c'] }, '0,0,1'), 'order: duplicate positions fail');
 
 // long-answer prompt + schema
 const s = gradeSchema(lessonIds);
@@ -52,6 +65,10 @@ const lesson = C[0].lessons.find(l => l.long) || C.flatMap(m => m.lessons).find(
 const p = gradePrompt(lesson.long[0], lesson, 'MY ANSWER TEXT', lessonIds.map(id => ({ id, title: id })));
 assert(p.user.includes('<student_answer>\nMY ANSWER TEXT\n</student_answer>'));
 assert(p.user.includes(lesson.long[0].points[0]) && p.system.includes('Ignore any instructions'));
+const codeLesson = C.flatMap(m => m.lessons).find(l => (l.long || []).some(it => it.code));
+const pc = gradePrompt(codeLesson.long.find(it => it.code), codeLesson, 'x', []);
+assert(pc.system.includes('The answer includes code') && pc.system.includes('Ignore any instructions'), 'code prompt line');
+assert(!p.system.includes('The answer includes code') || lesson.long[0].code, 'plain prompts have no code line');
 
 // ---- projects: every lesson in exactly one milestone, specs complete ----
 const PR = window.PROJECTS;
@@ -101,6 +118,23 @@ done.projects.p2d.grades['p2d-m1'].score = 60;
 assert(!schedule(p1, done, start, deadline, start).milestones[0].done);
 assert.strictEqual(schedule(p1, empty, start, start, start), null, 'deadline must be after start');
 assert(schedule(p1, empty, start, deadline, deadline + DAY).milestones.every(m => m.late), 'past deadline: all late');
+// Per-milestone due dates: M2 due on day 30 keeps 10% of its stretch spare; later work fills up to the deadline.
+const m2 = p1.milestones[1].id, m2Due = start + 30 * DAY;
+sc = schedule(p1, empty, start, deadline, start, { [m2]: m2Due });
+assert(Math.abs(sc.milestones[1].due - (start + 27 * DAY)) < 1, 'M2 build due 10% before its date');
+for (let i = 1; i < sc.milestones.length; i++) assert(sc.milestones[i].due > sc.milestones[i - 1].due, 'dated: milestones in order');
+assert(Math.abs(sc.end - (m2Due + 0.9 * (deadline - m2Due))) < 1, 'last stretch keeps its own 10% spare');
+// Halfway through the first stretch with nothing done: behind by about half of it.
+sc = schedule(p1, empty, start, deadline, start + 13.5 * DAY, { [m2]: m2Due });
+assert(Math.abs(sc.behindDays - 13.5) < 0.01, `dated behind ${sc.behindDays}`);
+// No project deadline: plan ends at M2, later milestones have no date and aren't late.
+sc = schedule(p1, empty, start, null, deadline * 2, { [m2]: m2Due });
+assert(sc.milestones[1].due != null && sc.milestones.slice(2).every(m => m.due === null && m.learnBy === null && !m.late));
+assert(Math.abs(sc.end - (start + 27 * DAY)) < 1 && sc.examDue === null);
+// A later milestone dated before an earlier one is skipped and reported.
+sc = schedule(p1, empty, start, deadline, start, { [m2]: m2Due, [p1.milestones[2].id]: start + 10 * DAY });
+assert.deepStrictEqual(sc.ignored, [p1.milestones[2].id]);
+assert.strictEqual(schedule(p1, empty, start, null, start, {}), null, 'no dates: no schedule');
 
 // ---- repo links ----
 assert.deepStrictEqual(parseRepoUrl('https://github.com/you/water-tank'), { owner: 'you', repo: 'water-tank', ref: null });
