@@ -343,8 +343,12 @@ if (typeof document !== 'undefined') (function () {
 
   function mark(id) {
     const p = P.lessons[id];
-    const state = !p ? 'not tried' : p.best >= PASS ? 'passed' : `best ${Math.round(p.best * 100)}%`;
-    const cls = !p ? '' : p.best >= PASS ? 'done' : 'tried';
+    // Once the quiz is passed, the colour shows the long answer: red below 70, orange 70–89, green 90+.
+    const longs = (LESSON[id].long || []).map((_, i) => P.long[id + '~' + i] || 0);
+    const lb = longs.length ? Math.min(...longs) : 100;
+    const tier = lb >= 90 ? 'green' : lb >= 70 ? 'orange' : 'red';
+    const state = !p ? 'not tried' : p.best >= PASS ? `quiz passed, long answer ${longs.length ? lb + '/100' : 'none'}` : `best ${Math.round(p.best * 100)}%`;
+    const cls = !p ? '' : p.best >= PASS ? 'done ' + tier : 'tried';
     return `<span class="mark ${cls}" style="--p:${p ? Math.round(p.best * 100) : 0}%" title="${state}" aria-label="${state}"></span>`;
   }
   const link = (hash, inner, active, cls = '') =>

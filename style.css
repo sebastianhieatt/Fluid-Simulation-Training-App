@@ -5,7 +5,7 @@
    Dark theme is true black (#000 pixels are off on the target AMOLED). */
 :root {
   --paper: #f5f1e6; --ink: #1d1b16; --muted: #6b665a; --rule: #d9d2c0; --tint: #ece6d6;
-  --link: #1f4f8f; --pen: #c23a22; --ok: #2d6a3e; --field: #fbf9f3;
+  --link: #1f4f8f; --pen: #c23a22; --ok: #2d6a3e; --warn: #b4690e; --low: #c41d1d; --field: #fbf9f3;
   --sim-bg: #000000; --sim-dye: #6f97ff; --bezel: #1a1a1a; --shadow: rgb(0 0 0 / .35);
   --measure: 42.5rem;
   --serif: 'Literata', Georgia, serif;
@@ -15,12 +15,12 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --paper: #000000; --ink: #e9e4d6; --muted: #9a9384; --rule: #2c2a25; --tint: #12110e;
-    --link: #8fb3ff; --pen: #ff7a5c; --ok: #7cc48f; --field: #0c0b09;
+    --link: #8fb3ff; --pen: #ff7a5c; --ok: #7cc48f; --warn: #ffad33; --low: #ff4b4b; --field: #0c0b09;
   }
 }
 :root[data-theme="dark"] {
   --paper: #000000; --ink: #e9e4d6; --muted: #9a9384; --rule: #2c2a25; --tint: #12110e;
-  --link: #8fb3ff; --pen: #ff7a5c; --ok: #7cc48f; --field: #0c0b09;
+  --link: #8fb3ff; --pen: #ff7a5c; --ok: #7cc48f; --warn: #ffad33; --low: #ff4b4b; --field: #0c0b09;
 }
 
 * { box-sizing: border-box; }
@@ -77,6 +77,8 @@ button.subtle:hover { color: var(--ink); border-color: var(--ink); }
 .mark { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--muted); align-self: center; }
 .mark.tried { border-color: var(--ink); background: linear-gradient(to top, var(--ink) var(--p), transparent var(--p)); }
 .mark.done { border-color: var(--ok); background: var(--ok); }
+.mark.done.orange { border-color: var(--warn); background: var(--warn); }
+.mark.done.red { border-color: var(--low); background: var(--low); }
 .tools { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 8px; }
 .tools button { padding: 8px 12px; font-size: 13px; }
 #toc-wrap summary { display: none; }

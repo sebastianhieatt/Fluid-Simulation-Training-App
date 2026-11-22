@@ -30,7 +30,7 @@ Each grading is one API call, billed to your key at a few cents at most. The key
 
 **Project 1: 2D water tank** (C with ESP-IDF)
 
-1. Toolchain and first pixels: git and GitHub, ESP-IDF, C for simulations, ESP32-S3 memory and compute, the round display
+1. Toolchain and first pixels: git and GitHub, ESP-IDF, C for C++ programmers (pointers, memory without RAII, headers and debugging), C for simulations, ESP32-S3 memory and compute, the round display
 2. Calculus to code: AP Calc AB ideas as code, gradient/divergence/Laplacian, Navier–Stokes, finite differences, CFL
 3. The pressure solve: Stam's stable fluids
 4. FLIP water in a round tank: free surfaces, FLIP (SPH optional)

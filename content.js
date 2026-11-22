@@ -1488,6 +1488,198 @@ idf.py -p /dev/cu.usbmodem1101 flash monitor   # your port name will differ
     ],
   },
   {
+    id: 'c-from-cpp', title: 'C for C++ programmers: what\'s missing',
+    topics: ['What C lacks: classes, methods, references, overloading, templates, namespaces, new/delete, the STL', 'Replacing a class with a typedef struct and functions that take a pointer to it', 'Name prefixes (sim_, parts_) instead of namespaces and overloading', 'bool from <stdbool.h> and designated initialisers', 'Why malloc needs no cast in C but does in C++'],
+    body: R`
+<p>You already know most of C: it is roughly the part of C++ without classes, templates and the standard library. The sim is written in C because ESP-IDF's examples and the component code are C, and plain C makes it obvious where every byte lives. This lesson is the list of things you'll reach for and not find.</p>
+<p><b>No classes or methods.</b> Data goes in a <code>struct</code>; behaviour goes in plain functions that take a pointer to it as their first argument. That pointer is your <code>this</code>.</p>
+<pre><code>// C++                                  // C
+class Sim {                             typedef struct { float *u, *v; int n; } sim_t;
+public:                                 void sim_init(sim_t *s, int n);
+  Sim(int n);                           void sim_step(sim_t *s, float dt);
+  void step(float dt);                  void sim_free(sim_t *s);
+};                                      sim_t s; sim_init(&s, 64); sim_step(&s, 0.01f);</code></pre>
+<p>Without <code>typedef</code> you would have to write <code>struct sim</code> everywhere; the typedef gives it a one-word name. There are no constructors or destructors: you call <code>sim_init</code> and <code>sim_free</code> yourself.</p>
+<p><b>No references.</b> <code>float &amp;x</code> doesn't exist. To let a function change a value, pass its address: <code>void f(float *x)</code>, called as <code>f(&amp;x)</code> (next lesson).</p>
+<p><b>No overloading, templates or namespaces.</b> Every function needs a unique name, so use a prefix per module: <code>sim_step</code>, <code>parts_integrate</code>, <code>imu_read</code>. The maths library does the same: <code>sqrtf</code> is the float version and <code>sqrt</code> the double one.</p>
+<p><b>No <code>new</code>, <code>delete</code>, <code>std::vector</code> or <code>std::string</code>.</b> Memory comes from <code>malloc</code> and goes back with <code>free</code> (two lessons on). Arrays have a fixed size or you carry the length yourself.</p>
+<p><b>Small things that do exist:</b> <code>bool</code>, <code>true</code> and <code>false</code> after <code>#include &lt;stdbool.h&gt;</code>; <code>//</code> comments; declaring variables anywhere, including <code>for (int i = 0; …)</code>; designated initialisers, which C++ only got partly in C++20:</p>
+<pre><code>forces_t f = { .gx = 0.0f, .gy = 9.81f, .w = 0.0f };   // unnamed fields become 0</code></pre>
+<p><b>One C-only freedom:</b> <code>void *</code> converts to any pointer type without a cast, so <code>float *u = malloc(n * sizeof *u);</code> is normal C. C++ would need a cast.</p>`,
+    links: [
+      { label: 'cppreference: C language reference', url: 'https://en.cppreference.com/w/c/language', note: 'the same site you use for C++, C section' },
+      { label: 'Wikipedia: Compatibility of C and C++', url: 'https://en.wikipedia.org/wiki/Compatibility_of_C_and_C%2B%2B', note: 'the exact differences, with examples' },
+      { label: 'Beej\'s Guide to C Programming', url: 'https://beej.us/guide/bgc/', note: 'free, friendly, complete' },
+    ],
+    quiz: [
+      { q: 'Type the C declaration of <code>sim_step</code>: returns nothing, takes a pointer <code>s</code> to <code>sim_t</code> and a float <code>dt</code>.', typed: loose('void sim_step(sim_t *s, float dt);'), show: 'void sim_step(sim_t *s, float dt);', explain: 'The struct pointer plays the role of this.' },
+      { q: 'Spot the C++ habit that won\'t compile in C:<pre><code>sim_t s;\nsim_init(&s, 64);\ns.step(0.01f);</code></pre>', choices: ['Structs have no methods: call sim_step(&s, 0.01f)', 'sim_init needs a reference, not &s', '0.01f is C++ only', 'Nothing'], answer: 0 },
+      { q: 'Which line is valid C but an error in C++?', choices: ['float *u = malloc(64 * sizeof *u);', 'float *u = (float *)malloc(64 * sizeof *u);', 'int n = 64;', 'for (int i = 0; i < n; i++) {}'], answer: 0, explain: 'C converts void * implicitly; C++ needs the cast.' },
+      { q: 'Put the conversion of a small C++ class to C in order:', order: ['Move the data members into a typedef struct', 'Turn each method into a function taking a pointer to the struct first', 'Give every function the module prefix', 'Replace the constructor and destructor with _init and _free functions', 'Replace member calls obj.f(x) with prefix_f(&obj, x)'], explain: 'Data first, then behaviour, then names, then lifetime, then call sites.' },
+      { q: 'You need both a float and a double square root. In C you call…', choices: ['sqrtf for float and sqrt for double', 'sqrt for both: C overloads it', 'std::sqrt', 'pow(x, 0.5) always'], answer: 0, explain: 'No overloading, so the type is in the name. sqrt on a float silently uses slow double maths.' },
+    ],
+    long: [{
+      code: true,
+      prompt: 'Convert this C++ class to C: <pre><code>class Particles {\n  std::vector&lt;float&gt; x, y, vx, vy;\npublic:\n  Particles(int n);\n  void step(float gx, float gy, float dt);\n};</code></pre> Write the struct, parts_init, parts_step and parts_free. Then explain what replaced the constructor, the destructor, std::vector and the implicit this.',
+      points: [
+        'typedef struct { float *x, *y, *vx, *vy; int n; } parts_t;',
+        'parts_init(parts_t *p, int n) allocates the four arrays with malloc, checks for NULL and sets n',
+        'parts_step(parts_t *p, float gx, float gy, float dt) loops i < p->n with p->vx[i] += gx * dt etc.',
+        'parts_free frees each array; the caller must call it (no destructor)',
+        'std::vector became a pointer plus a count; the struct pointer replaces this; the prefix replaces the class scope',
+      ],
+      related: ['c-from-cpp', 'c-memory', 'tool-c'],
+    }],
+  },
+  {
+    id: 'c-pointers', title: 'Pointers, arrays and out-parameters',
+    topics: ['Arrays decay to pointers when passed, so functions need the length', 'sizeof on an array versus on a pointer', 'Out-parameters (float *out) in place of references', 'const pointers for read-only inputs', 'Pointer arithmetic, -> on struct pointers, and what restrict promises'],
+    body: R`
+<p>In C++ you could hide pointers behind references, <code>std::vector</code> and iterators. In C they're everywhere, so it's worth being exact about them.</p>
+<p><b>Arrays decay.</b> Pass an array to a function and the function receives only a pointer to its first element. The size is gone:</p>
+<pre><code>float u[64];
+printf("%zu\n", sizeof u);           // 256: the whole array (64 × 4 bytes)
+void clear(float a[]) {              // a is really float *a
+  memset(a, 0, sizeof a);            // BUG: sizeof a is 8 (a pointer on your Mac):
+}                                    //      only 2 floats are cleared
+void clear_n(float *a, int n) { memset(a, 0, n * sizeof *a); }   // pass the length</code></pre>
+<p><b>Out-parameters replace references.</b> To return two values, pass addresses:</p>
+<pre><code>// C++: void minmax(const std::vector&lt;float&gt;&amp; a, float&amp; lo, float&amp; hi);
+void minmax(const float *a, int n, float *lo, float *hi);
+float lo, hi;
+minmax(u, 64, &amp;lo, &amp;hi);</code></pre>
+<p><b><code>const float *a</code></b> means "I won't write through this pointer": use it for every input array, like <code>const std::vector&amp;</code>. <code>float *const a</code> is the rarely useful opposite (the pointer itself can't change).</p>
+<p><b>Struct pointers</b> use <code>-&gt;</code> just as in C++: <code>s-&gt;u[IX(i,j)]</code> is <code>(*s).u[IX(i,j)]</code>.</p>
+<p><b>Pointer arithmetic</b> counts in elements, not bytes: <code>a + 3</code> is <code>&amp;a[3]</code>. A row of the grid starts at <code>u + IX(0, j)</code>.</p>
+<p><b><code>restrict</code></b> (<code>float *restrict out</code>) promises the compiler that no other pointer touches the same memory, which lets it vectorise loops. Only use it when it's true: <code>advect(d, d0, …)</code> with <code>d == d0</code> would break the promise.</p>`,
+    links: [
+      { label: 'Beej\'s Guide: Pointers', url: 'https://beej.us/guide/bgc/html/split/pointers.html' },
+      { label: 'Beej\'s Guide: Arrays and pointers', url: 'https://beej.us/guide/bgc/html/split/pointers2.html' },
+      { label: 'cppreference: restrict (C)', url: 'https://en.cppreference.com/w/c/language/restrict' },
+    ],
+    quiz: [
+      { q: 'Type the C call to <code>minmax</code> on array <code>u</code> of length <code>n</code>, storing the results in floats <code>lo</code> and <code>hi</code>.', typed: loose('minmax(u, n, &lo, &hi);'), show: 'minmax(u, n, &lo, &hi);', explain: 'Pass addresses so the function can write the results.' },
+      { q: '<code>float a[64];</code> What is <code>sizeof a</code> in bytes?', numeric: 256, tol: 0 },
+      { q: 'Inside <code>void f(float a[])</code> on your 64-bit Mac, what is <code>sizeof a</code>?', numeric: 8, tol: 0, explain: 'a is a pointer there: 8 bytes on a 64-bit Mac, 4 on the ESP32.' },
+      { q: 'Spot the bug:<pre><code>void scale(float *a, float k) {\n  for (int i = 0; i < sizeof a / sizeof a[0]; i++) a[i] *= k;\n}</code></pre>', choices: ['sizeof a is the pointer size, so the loop covers 2 elements: pass the length n', 'k should be a pointer', 'a[i] *= k is C++ only', 'Nothing'], answer: 0 },
+      { q: 'Which signature tells the reader (and compiler) that <code>u</code> is only read?', choices: ['void divergence(const float *u, const float *v, float *div, float h);', 'void divergence(float *u, float *v, float *div, float h);', 'void divergence(float u, float v, float div, float h);', 'void divergence(float &u, float &v, float &div, float h);'], answer: 0, explain: 'const on inputs, plain pointer on the output. References don\'t exist in C.' },
+    ],
+    long: [{
+      code: true,
+      prompt: 'Write <code>void minmax(const float *a, int n, float *lo, float *hi)</code> and a call to it on the sim\'s <code>dens</code> array of (N+2)² floats. Then explain why the length has to be passed in, and why the outputs are pointers.',
+      points: [
+        'Start lo = hi = a[0] (guard n > 0), loop i = 1 … n−1, update *lo and *hi',
+        'Write results through the pointers with *lo = …, *hi = …',
+        'Call: float lo, hi; minmax(dens, (N + 2) * (N + 2), &lo, &hi);',
+        'The array decays to a pointer, so sizeof inside the function is the pointer size and the length is lost',
+        'C has no references; passing addresses lets the function write to the caller\'s variables',
+      ],
+      related: ['c-pointers', 'c-from-cpp', 'disc-fd'],
+    }],
+  },
+  {
+    id: 'c-memory', title: 'Memory without RAII',
+    topics: ['malloc, calloc and free, and always checking for NULL', 'Deciding who owns each allocation and who frees it', 'Cleaning up with a single exit (goto cleanup) instead of destructors', 'Why big arrays must not go on the stack, especially in ESP32 tasks', 'static arrays and heap_caps_malloc on the board'],
+    body: R`
+<p>In C++ a <code>std::vector</code> frees itself when it goes out of scope (RAII). C has no destructors: every <code>malloc</code> needs a matching <code>free</code>, written by you.</p>
+<pre><code>float *u = malloc(n * sizeof *u);     // uninitialised memory
+float *v = calloc(n, sizeof *v);      // zero-filled
+if (!u || !v) { free(u); free(v); return -1; }   // free(NULL) is allowed and does nothing
+…
+free(u); free(v);
+u = v = NULL;                         // so a second free or a late use fails loudly</code></pre>
+<p><code>sizeof *u</code> means "the size of what u points to", so the line stays right if you change the type.</p>
+<p><b>Always check for NULL.</b> On the Mac malloc almost never fails. On the ESP32 it fails often (512 KB of internal RAM shared with everything), and using a NULL pointer crashes with a "LoadProhibited" panic.</p>
+<p><b>Ownership.</b> Decide which function owns each block and frees it. The course pattern: <code>main.c</code> allocates the sim's arrays and hands them to <code>sim_t</code>; the sim never allocates or frees. One owner, one place to look.</p>
+<p><b>Cleanup without destructors</b>: one exit at the bottom with labels, so every early failure frees what came before it.</p>
+<pre><code>int sim_create(sim_t *s) {
+  s-&gt;u = malloc(SZ * sizeof *s-&gt;u);   if (!s-&gt;u) goto fail;
+  s-&gt;v = malloc(SZ * sizeof *s-&gt;v);   if (!s-&gt;v) goto fail;
+  return 0;
+fail:
+  free(s-&gt;u); free(s-&gt;v); s-&gt;u = s-&gt;v = NULL;   // (set both to NULL before the first malloc)
+  return -1;
+}</code></pre>
+<p><b>Not on the stack.</b> <code>float u[66*66];</code> inside a function is 17 KB on the stack. On the Mac that's fine (8 MB stack); in an ESP32 task with an 8 KB stack it overflows and resets the board. Use <code>static float u[66*66];</code> (lives for the whole program, outside the stack) or the heap.</p>
+<p><b>On the board</b> use <code>heap_caps_malloc(size, MALLOC_CAP_INTERNAL)</code>, <code>MALLOC_CAP_SPIRAM</code> or <code>MALLOC_CAP_DMA</code> to choose the RAM, and <code>heap_caps_free</code> or <code>free</code> to release it (<a href="#esp-mem">Memory</a>).</p>
+<p><b>Never return a pointer to a local array</b>: it disappears when the function returns.</p>`,
+    links: [
+      { label: 'Beej\'s Guide: Manual memory allocation', url: 'https://beej.us/guide/bgc/html/split/manual-memory-allocation.html' },
+      { label: 'ESP-IDF: Heap memory allocation', url: 'https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/mem_alloc.html' },
+    ],
+    quiz: [
+      { q: 'Type the C line that allocates <code>n</code> floats for a new pointer <code>u</code>, using <code>sizeof</code>.', typed: [/^(float ?\* ?)?u ?= ?(\( ?float ?\* ?\) ?)?malloc\( ?(n ?\* ?sizeof ?(\( ?(float|\* ?u) ?\)|\* ?u)|sizeof ?(\( ?(float|\* ?u) ?\)|\* ?u) ?\* ?n) ?\) ?;?$/], show: 'float *u = malloc(n * sizeof *u);', explain: 'sizeof *u follows the pointer\'s type, so it stays right if the type changes.' },
+      { q: 'Put an allocation\'s life in order:', order: ['Allocate with malloc or calloc', 'Check the pointer is not NULL', 'Use the memory', 'free it exactly once', 'Set the pointer to NULL'], explain: 'Setting it to NULL turns a later use or double free into an obvious crash.' },
+      { q: 'Spot the bug:<pre><code>float *make_grid(void) {\n  float g[66 * 66] = {0};\n  return g;\n}</code></pre>', choices: ['g lives on the stack and is gone after the return: allocate it, or make it static', 'The initialiser should be {}', 'void must be removed', 'Nothing'], answer: 0 },
+      { q: 'An ESP32 task has an 8 KB stack. How many KB does <code>float u[66*66];</code> need as a local variable (1 decimal)?', numeric: 17, tol: 0.1, explain: '66 × 66 × 4 = 17,424 B ≈ 17.0 KB: more than twice the stack.' },
+      { q: 'Which call gives you zero-filled memory?', choices: ['calloc(n, sizeof(float))', 'malloc(n * sizeof(float))', 'free(n)', 'realloc(NULL, 0)'], answer: 0 },
+    ],
+    long: [{
+      code: true,
+      prompt: 'Write <code>int sim_create(sim_t *s)</code> that allocates six (N+2)² float arrays and cleans up correctly if any allocation fails, plus <code>void sim_destroy(sim_t *s)</code>. Then explain what RAII did for you in C++ and how this code replaces it.',
+      points: [
+        'Set every pointer to NULL first, then malloc each array with sizeof *ptr',
+        'On any NULL: goto a single cleanup label that frees all six (free(NULL) is safe) and returns an error',
+        'sim_destroy frees all six and sets them to NULL',
+        'In C++ vector destructors freed memory automatically on scope exit or exceptions',
+        'In C the single exit path and the explicit destroy call do that job; the caller must remember to call it',
+      ],
+      related: ['c-memory', 'c-from-cpp', 'esp-mem'],
+    }],
+  },
+  {
+    id: 'c-build-debug', title: 'Headers, macros and finding C bugs',
+    topics: ['Splitting code into .h declarations and .c definitions, with include guards', 'static for file-local functions and extern for shared globals', 'Macros versus static inline functions', 'printf format specifiers, integer division and the f suffix', 'Catching undefined behaviour with -Wall -Wextra, sanitizers and assert'],
+    body: R`
+<p><b>Headers.</b> As in C++, a <code>.h</code> file declares and a <code>.c</code> file defines. Guard every header so a double include is harmless:</p>
+<pre><code>// fluid.h
+#ifndef FLUID_H
+#define FLUID_H
+#define N 64
+#define IX(i, j) ((i) + (N + 2) * (j))
+typedef struct { float *u, *v, *dens; } sim_t;
+void sim_step(sim_t *s, float dt);
+#endif</code></pre>
+<p><code>#pragma once</code> also works with every compiler you'll use. <code>static</code> on a function in a <code>.c</code> file makes it private to that file (like an anonymous namespace). A global shared between files is declared <code>extern float g_dt;</code> in the header and defined once in one <code>.c</code>.</p>
+<p><b>Macros are text substitution.</b> Put brackets around every parameter and the whole body, or <code>IX(i+1, j)</code> expands wrongly. For anything bigger than an index, prefer <code>static inline</code> functions in the header: they are type-checked and just as fast.</p>
+<p><b>Traps that bite C++ programmers too, but harder here:</b></p>
+<ul>
+<li><code>1 / 2</code> is 0 (integer division). Write <code>0.5f</code> or <code>1.0f / 2</code>.</li>
+<li><code>0.5</code> is a double: <code>x * 0.5</code> promotes x and runs slow double maths on the ESP32. Use <code>0.5f</code>.</li>
+<li><code>printf</code> has no type safety: <code>%d</code> for int, <code>%f</code> for float or double, <code>%zu</code> for <code>size_t</code>, <code>%p</code> for pointers. A wrong specifier prints garbage.</li>
+<li>Uninitialised local variables hold whatever was there before.</li>
+</ul>
+<p><b>Let the tools find bugs.</b> On the Mac:</p>
+<pre><code>cc -std=c11 -Wall -Wextra -g -fsanitize=address,undefined -o sim_dbg desktop/main.c components/sim/fluid.c -lm</code></pre>
+<p>AddressSanitizer stops at the first out-of-bounds read or write with the file and line; UndefinedBehaviorSanitizer catches signed overflow and bad shifts. <code>#include &lt;assert.h&gt;</code> and <code>assert(i &gt;= 0 &amp;&amp; i &lt;= N + 1);</code> checks your own assumptions in debug builds. Fix every warning: in C most warnings are real bugs.</p>
+<p><b>On the board</b> a crash prints a "Guru Meditation" panic with a backtrace; <code>idf.py monitor</code> turns the addresses into file and line numbers.</p>`,
+    links: [
+      { label: 'Beej\'s Guide: Multifile projects', url: 'https://beej.us/guide/bgc/html/split/multifile-projects.html' },
+      { label: 'Clang: AddressSanitizer', url: 'https://clang.llvm.org/docs/AddressSanitizer.html' },
+      { label: 'cppreference: printf format specifiers', url: 'https://en.cppreference.com/w/c/io/fprintf' },
+      { label: 'ESP-IDF: Fatal errors (Guru Meditation)', url: 'https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/fatal-errors.html' },
+    ],
+    quiz: [
+      { q: 'Type the <code>printf</code> call that prints the float <code>dt</code> with the format <code>"%f\\n"</code>.', typed: [/^printf\( ?"%f\\n" ?, ?dt ?\) ?;?$/], show: 'printf("%f\\n", dt);', explain: '%f prints a float (it is promoted to double in printf).' },
+      { q: 'What does <code>float k = 1 / 2 * 10.0f;</code> set k to?', numeric: 0, tol: 0, explain: '1 / 2 is integer division = 0, so the whole product is 0.' },
+      { q: 'Spot the bug:<pre><code>#define IX(i, j) i + (N + 2) * j\nu[IX(i, j + 1)] = 0;</code></pre>', choices: ['Without brackets it expands to i + (N + 2) * j + 1, the wrong cell: bracket every parameter and the body', 'Macros cannot take two arguments', 'N must be a variable', 'Nothing'], answer: 0 },
+      { q: 'Put a C build in order:', order: ['The preprocessor pastes in headers and expands macros', 'Each .c file is compiled to an object file', 'The linker joins the object files and libraries such as -lm', 'You run the program'], explain: 'A missing -lm shows up only at the link step, as "undefined symbol sqrtf".' },
+      { q: 'Your desktop sim prints nonsense after a few hundred steps but never crashes. Best first step?', choices: ['Rebuild with -fsanitize=address,undefined and -Wall -Wextra and rerun', 'Switch to double', 'Add more printf calls everywhere', 'Run it on the ESP32 instead'], answer: 0, explain: 'Silent out-of-bounds writes are the usual cause; the sanitizer names the line.' },
+    ],
+    long: [{
+      code: true,
+      prompt: 'Write <code>components/sim/fluid.h</code> with an include guard, N, a correctly bracketed IX macro (or a static inline function instead), the sim_t struct and the public function declarations. Then explain how you would track down a write past the end of an array on the Mac, and what the same bug does on the ESP32.',
+      points: [
+        '#ifndef FLUID_H / #define FLUID_H / #endif (or #pragma once)',
+        '#define IX(i, j) ((i) + (N + 2) * (j)), or static inline int ix(int i, int j)',
+        'typedef struct with the field pointers, and declarations only (definitions in fluid.c)',
+        'Rebuild with -g -fsanitize=address: it stops at the bad write with the file and line',
+        'On the ESP32 the write silently corrupts other data or crashes later with a Guru Meditation panic, far from the cause',
+      ],
+      related: ['c-build-debug', 'tool-c', 'disc-fd'],
+    }],
+  },
+  {
     id: 'tool-c', title: 'C for simulations, tested on your Mac first',
     topics: ['One portable sim file that compiles on the Mac and the ESP32', 'Flat float arrays with IX and particles as separate arrays', 'Always float, never double', 'Seeing the sim on the Mac with PPM frames and ffmpeg', 'Catching bugs with -fsanitize=address and physics tests'],
     long: [{
@@ -1503,7 +1695,7 @@ idf.py -p /dev/cu.usbmodem1101 flash monitor   # your port name will differ
       related: ['tool-c', 'esp-mem', 'esp-compute', 'disc-fd'],
     }],
     body: R`
-<p>You'll write the sim in <b>C</b>. It runs fast on the ESP32 and the board's tools expect it. The trick is to write it <b>once</b> and run it on your Mac first, where debugging is easy.</p>
+<p>You'll write the sim in <b>C</b>. It runs fast on the ESP32 and the board's tools expect it. Coming from C++? Read <a href="#c-from-cpp">C for C++ programmers</a>, <a href="#c-pointers">Pointers, arrays and out-parameters</a>, <a href="#c-memory">Memory without RAII</a> and <a href="#c-build-debug">Headers, macros and finding C bugs</a> first. The trick is to write it <b>once</b> and run it on your Mac first, where debugging is easy.</p>
 <p><b>Grids are flat arrays.</b> C has no built-in 2D array that resizes, so store an \((N+2)\times(N+2)\) grid in one block and index it with a macro, exactly like Stam's code:</p>
 <pre><code>#define N 64
 #define IX(i, j) ((i) + (N + 2) * (j))
@@ -2865,7 +3057,7 @@ window.PROJECTS = [
   milestones: [
     {
       id: 'p2d-m1', title: 'Toolchain and first pixels', buildDays: 1,
-      lessons: ['tool-git', 'tool-idf', 'tool-c', 'esp-mem', 'esp-compute', 'disp-screen', 'code-repo', 'code-display', 'code-sim-stub'],
+      lessons: ['tool-git', 'tool-idf', 'c-from-cpp', 'c-pointers', 'c-memory', 'c-build-debug', 'tool-c', 'esp-mem', 'esp-compute', 'disp-screen', 'code-repo', 'code-display', 'code-sim-stub'],
       build: R`<p>Set up the repo and prove every tool works before any physics.</p>
 <ul>
 <li>A public GitHub repo with the course layout (<code>main/</code>, <code>components/sim/</code>, <code>desktop/</code>, <code>test/</code>), a <code>.gitignore</code> and a README.</li>
