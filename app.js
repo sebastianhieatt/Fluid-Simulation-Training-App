@@ -320,10 +320,25 @@ if (typeof document !== 'undefined') (function () {
   // Content lists the right answer first for easy authoring, so order is randomised on display.
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const math = el => window.renderMathInElement && renderMathInElement(el, {
-    delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\(', right: '\\)', display: false }],
-    throwOnError: false,
-  });
+  const math = el => {
+    if (!window.renderMathInElement) return;
+    renderMathInElement(el, {
+      delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\(', right: '\\)', display: false }],
+      throwOnError: false,
+    });
+    // Keep punctuation right after inline math on the same line as it ("Δt," not "Δt" / ", ...").
+    for (const inner of el.querySelectorAll('.katex')) {
+      // auto-render puts each formula in its own bare <span>; the punctuation is that span's sibling.
+      const k = inner.parentNode.childNodes.length === 1 ? inner.parentNode : inner;
+      const t = k.nextSibling, m = t && t.nodeType === 3 && /^[,.;:!?)]+/.exec(t.data);
+      if (!m || inner.closest('.katex-display')) continue;
+      t.splitText(m[0].length);
+      const w = document.createElement('span');
+      w.className = 'nowrap';
+      k.replaceWith(w);
+      w.append(k, t);
+    }
+  };
 
   // Dates: deadlines are stored as "YYYY-MM-DD" and count until the end of that day.
   const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
@@ -354,7 +369,20 @@ if (typeof document !== 'undefined') (function () {
   const link = (hash, inner, active, cls = '') =>
     `<a href="#${hash}" class="${cls}${hash === active ? ' active' : ''}"${hash === active ? ' aria-current="page"' : ''}>${inner}</a>`;
 
+  // Milestones the user folded or unfolded by hand (id -> open); memory only, so it survives re-renders, not reloads.
+  const foldChoice = new Map();
+  document.getElementById('toc').addEventListener('click', e => {
+    const sum = e.target.closest('details.ms > summary');
+    if (sum && !e.target.closest('a')) foldChoice.set(sum.parentElement.dataset.m, !sum.parentElement.open);
+  });
+  const passed = id => (P.lessons[id] || { best: 0 }).best >= PASS;
+
   function renderToc(active) {
+    const has = (p, m, mi) => active === 'milestone/' + m.id || [...m.lessons, ...(m.optional || [])].includes(active) ||
+      (active === 'exam/' + p.id && mi === p.milestones.length - 1);
+    // Nothing in the sidebar active (home, review): open the first milestone with an unpassed lesson.
+    const first = PR.some(p => p.milestones.some((m, mi) => has(p, m, mi))) ? null
+      : PR.flatMap(p => p.milestones).find(m => !m.lessons.every(passed));
     document.getElementById('toc').innerHTML = PR.map((p, pi) => {
       const s = sched(p), pp = P.projects[p.id] || { grades: {} };
       return `<section class="proj">` +
@@ -362,11 +390,16 @@ if (typeof document !== 'undefined') (function () {
         `<p class="proj-status${s && s.behindDays >= 1 ? ' behind' : ''}">${statusLine(s)}${pp.deadline ? `, due ${fmt(parseDay(pp.deadline))}` : ''}</p>` +
         p.milestones.map((m, mi) => {
           const g = pp.grades[m.id], ms = dated(s, mi);
-          return `<h2>${link('milestone/' + m.id, `<span class="n">M${mi + 1}</span><span class="t">${esc(m.title)}</span>${g ? `<span class="score${g.score >= REPO_PASS ? ' ok' : ''}">${g.score}</span>` : ms ? `<span class="due">${fmt(ms.due)}</span>` : ''}`, active)}</h2>` +
+          const done = m.lessons.filter(passed).length;
+          const open = foldChoice.has(m.id) ? foldChoice.get(m.id) : has(p, m, mi) || m === first;
+          return `<details class="ms" data-m="${m.id}"${open ? ' open' : ''}><summary style="--done:${Math.round(100 * done / m.lessons.length)}%">` +
+            `<h2>${link('milestone/' + m.id, `<span class="n">M${mi + 1}</span><span class="t">${esc(m.title)}</span>${g ? `<span class="score${g.score >= REPO_PASS ? ' ok' : ''}">${g.score}</span>` : ms ? `<span class="due">${fmt(ms.due)}</span>` : ''}`, active)}</h2>` +
+            `<span class="count" aria-label="${done} of ${m.lessons.length} lessons passed">${done}/${m.lessons.length}</span></summary>` +
             [...m.lessons, ...(m.optional || [])].map(id =>
               link(id, `<span class="n">${WHERE[id].n}</span><span class="t">${esc(LESSON[id].title)}${WHERE[id].optional ? ' <i>(optional)</i>' : ''}</span>${mark(id)}`, active)).join('') +
             (p.exam && mi === p.milestones.length - 1
-              ? link('exam/' + p.id, `<span class="n">✓</span><span class="t">Readiness exam${pp.exam ? ` <i>(best ${Math.round(pp.exam * 100)}%)</i>` : ''}</span>`, active) : '');
+              ? link('exam/' + p.id, `<span class="n">✓</span><span class="t">Readiness exam${pp.exam ? ` <i>(best ${Math.round(pp.exam * 100)}%)</i>` : ''}</span>`, active) : '') +
+            `</details>`;
         }).join('') + `</section>`;
     }).join('');
     const rb = document.getElementById('review-btn');
@@ -376,29 +409,52 @@ if (typeof document !== 'undefined') (function () {
 
   function questionHtml(q, i, showFrom) {
     const name = 'q' + i;
-    const pos = j => `<select data-j="${j}" aria-label="Position"><option value="">–</option>${q.order.map((_, k) => `<option>${k + 1}</option>`).join('')}</select>`;
     const input = 'numeric' in q
       ? `<input type="number" step="any" name="${name}" placeholder="number">`
       : 'typed' in q
       ? `<input type="text" class="typed" name="${name}" placeholder="type it" spellcheck="false" autocapitalize="off" autocomplete="off">`
       : 'order' in q
-      ? `<p class="from">Number the steps 1 to ${q.order.length} in the order they happen.</p>` +
-        shuffle(q.order.map((c, j) => `<label class="step">${pos(j)} ${c}</label>`)).join('')
+      ? `<p class="from">Drag each step into its box, or tap a step and then a box.</p>` +
+        `<ol class="slots">${q.order.map((_, k) => `<li class="slot" data-k="${k}"></li>`).join('')}</ol>` +
+        `<div class="pool">${shuffle(q.order.map((c, j) => `<button type="button" class="card" draggable="true" data-j="${j}">${c}</button>`)).join('')}</div>`
       : shuffle(q.choices.map((c, j) => `<label><input type="radio" name="${name}" value="${j}"> ${c}</label>`)).join('');
     return `<div class="q" data-i="${i}">
       ${showFrom ? `<div class="from">${esc(q.lesson.title)}</div>` : ''}
       <p><b>${i + 1}.</b> ${q.q}</p>${input}<div class="explain" hidden></div></div>`;
   }
 
-  // Ordering selects -> "2,0,1" (original step indices in the chosen order); '' if a position is empty or used twice.
-  function orderResponse(box, n) {
-    const at = Array(n).fill(null);
-    for (const s of box.querySelectorAll('select[data-j]')) {
-      const k = Number(s.value) - 1;
-      if (!(k >= 0) || at[k] !== null) return '';
-      at[k] = s.dataset.j;
+  // Ordering slots -> "2,0,1" (original step indices in slot order); '' if any slot is empty.
+  function orderResponse(box) {
+    const at = [...box.querySelectorAll('.slot')].map(s => s.querySelector('.card')?.dataset.j);
+    return at.every(j => j !== undefined) ? at.join(',') : '';
+  }
+
+  // Ordering: drag a card into a slot, or tap a card then a slot/the pool. A filled slot swaps with the card's old place.
+  function wireOrder(box) {
+    let sel = null;
+    const pick = c => { if (sel) sel.classList.remove('sel'); sel = c; if (c) c.classList.add('sel'); };
+    const place = (card, target) => {
+      const old = target.classList.contains('slot') && target.querySelector('.card');
+      if (old && old !== card) card.parentElement.appendChild(old);
+      target.appendChild(card);
+      pick(null);
+    };
+    for (const c of box.querySelectorAll('.card')) {
+      c.addEventListener('dragstart', e => { pick(c); e.dataTransfer.setData('text/plain', ''); e.dataTransfer.effectAllowed = 'move'; });
+      c.addEventListener('dragend', () => pick(null));
+      c.addEventListener('click', e => {
+        // A tap on a card already in a slot while another is selected drops onto that slot.
+        if (sel && sel !== c && c.parentElement.classList.contains('slot')) return;
+        e.stopPropagation();
+        pick(sel === c ? null : c);
+      });
     }
-    return at.join(',');
+    for (const t of box.querySelectorAll('.slot, .pool')) {
+      t.addEventListener('dragover', e => { e.preventDefault(); t.classList.add('over'); });
+      t.addEventListener('dragleave', () => t.classList.remove('over'));
+      t.addEventListener('drop', e => { e.preventDefault(); t.classList.remove('over'); if (sel) place(sel, t); });
+      t.addEventListener('click', () => { if (sel) place(sel, t); });
+    }
   }
 
   // Renders a quiz for questions qs into container; onDone(rightCount, results) after submit.
@@ -406,11 +462,12 @@ if (typeof document !== 'undefined') (function () {
     container.innerHTML = qs.map((q, i) => questionHtml(q, i, showFrom)).join('') +
       `<button id="submit">Check answers</button><div class="result"></div>`;
     math(container);
+    qs.forEach((q, i) => { if ('order' in q) wireOrder(container.querySelector(`.q[data-i="${i}"]`)); });
     container.querySelector('#submit').onclick = () => {
       let right = 0;
       const results = qs.map((q, i) => {
         const box = container.querySelector(`.q[data-i="${i}"]`);
-        const el = 'order' in q ? { value: orderResponse(box, q.order.length) }
+        const el = 'order' in q ? { value: orderResponse(box) }
           : 'numeric' in q || 'typed' in q
           ? box.querySelector('input')
           : box.querySelector('input:checked');

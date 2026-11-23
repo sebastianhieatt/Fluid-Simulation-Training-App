@@ -71,7 +71,7 @@ Edit `content.js`. Lessons live in `window.CURRICULUM`; `window.PROJECTS` (at th
 { q: 'Put these in order', order: ['first step', 'second step', 'third step'], explain: 'why' }
 ```
 
-Choices and steps are shuffled when shown, so write them right answer first / in the right order. Typed answers ignore extra spaces; `loose(...)` (top of `content.js`) turns model code lines into regexes that also ignore spaces and accept `2`, `2.0` or `2.0f` for numbers. Append new questions to the end of a lesson's `quiz`: question ids are their position, so inserting would mix up saved "missed" questions. A long-answer prompt goes in a lesson's `long` array:
+Choices and steps are shuffled when shown, so write them right answer first / in the right order. Ordering questions are answered by dragging each step into a numbered box (or tapping a step, then a box). Typed answers ignore extra spaces; `loose(...)` (top of `content.js`) turns model code lines into regexes that also ignore spaces and accept `2`, `2.0` or `2.0f` for numbers. Append new questions to the end of a lesson's `quiz`: question ids are their position, so inserting would mix up saved "missed" questions. A long-answer prompt goes in a lesson's `long` array:
 
 ```js
 long: [{ prompt: 'Explain…', points: ['key point', ...], related: ['lesson-id', ...], code: true /* optional: code box, Claude checks the code */ }]
