@@ -1,6 +1,8 @@
 // Local server: serves the app and saves progress to progress.json next to this file.
 // Run: node server.js   then open http://localhost:8000
 // Only listens on 127.0.0.1, so other computers on the network can't read or change your progress.
+// To use it from another device, put it behind `tailscale serve 8000` and run with
+// ALLOW_HOST=<mac>.<tailnet>.ts.net so the proxied Host name is accepted.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -8,11 +10,13 @@ const path = require('path');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const MAX_BODY = 5e6;
 
-function createServer(root, file) {
+function createServer(root, file, allowHost) {
   return http.createServer((req, res) => {
     const send = (code, body, type = 'text/plain') => { res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body); };
     // Refuse other Host names so a web page using DNS rebinding can't reach this server.
-    if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')) return send(403, 'forbidden host');
+    const host = (req.headers.host || '').toLowerCase();
+    const ok = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) || (allowHost && host.replace(/:\d+$/, '') === allowHost.toLowerCase());
+    if (!ok) return send(403, 'forbidden host');
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/progress') {
       if (req.method === 'GET') {
@@ -43,8 +47,9 @@ function createServer(root, file) {
 if (require.main === module) {
   const port = Number(process.env.PORT) || 8000;
   const file = path.join(__dirname, 'progress.json');
-  createServer(__dirname, file).listen(port, '127.0.0.1', () =>
-    console.log(`Fluid Sim Trainer: http://localhost:${port}  (saving to ${file})`));
+  const allowHost = process.env.ALLOW_HOST;
+  createServer(__dirname, file, allowHost).listen(port, '127.0.0.1', () =>
+    console.log(`Fluid Sim Trainer: http://localhost:${port}${allowHost ? `  and https://${allowHost}` : ''}  (saving to ${file})`));
 }
 
 module.exports = { createServer };

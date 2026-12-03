@@ -197,7 +197,7 @@ It points in the direction of steepest increase. In fluids, \(-\nabla p\) pushes
     ],
     long: [{
       code: true,
-      prompt: R`In the projection step you subtract the pressure gradient from the velocity. Write the C loop that does \(u \leftarrow u - \partial p/\partial x\) and \(v \leftarrow v - \partial p/\partial y\) over the interior cells of Stam's \((N+2)\times(N+2)\) grid, with <code>IX(i,j)</code> and spacing <code>h</code>. Then explain what the gradient means physically here and why the loop skips the border cells.`,
+      prompt: R`In milestone 3's pressure step you will subtract the pressure gradient from the velocity. Write the C loop that does \(u \leftarrow u - \partial p/\partial x\) and \(v \leftarrow v - \partial p/\partial y\) over the interior cells of Stam's \((N+2)\times(N+2)\) grid, with <code>IX(i,j)</code> and spacing <code>h</code>. Then explain what the gradient means physically here and why the loop skips the border cells.`,
       points: [
         'Loop i and j from 1 to N (interior only)',
         'u[IX(i,j)] −= (p[IX(i+1,j)] − p[IX(i−1,j)]) / (2h), and the same for v with j±1',
@@ -246,7 +246,7 @@ It compares a value with the average of its neighbours. It drives diffusion (vis
       { q: R`What is \(\nabla^2 f\) for \(f = x^2 + 3y^2\)?`, numeric: 8, tol: 0, explain: '2 + 6 = 8.' },
       { q: 'Which quantity is used for vorticity confinement?', choices: ['Curl', 'Divergence', 'Density', 'Pressure'], answer: 0 },
       { q: 'Type the C line for the divergence <code>div</code> at cell (i,j) with central differences, using <code>u</code>, <code>v</code>, <code>IX</code> and spacing <code>h</code>. Write the u part first.', typed: loose('div = (u[IX(i+1,j)] - u[IX(i-1,j)] + v[IX(i,j+1)] - v[IX(i,j-1)]) / (2*h);', 'div = (u[IX(i+1,j)] - u[IX(i-1,j)] + v[IX(i,j+1)] - v[IX(i,j-1)]) / (h*2);', 'div = (u[IX(i+1,j)] - u[IX(i-1,j)] + v[IX(i,j+1)] - v[IX(i,j-1)]) * 0.5 / h;', 'div = 0.5 * (u[IX(i+1,j)] - u[IX(i-1,j)] + v[IX(i,j+1)] - v[IX(i,j-1)]) / h;'), show: 'div = (u[IX(i+1,j)] - u[IX(i-1,j)] + v[IX(i,j+1)] - v[IX(i,j-1)]) / (2*h);', explain: R`\(\partial u/\partial x + \partial v/\partial y\), each as a central difference.` },
-      { q: 'Your test prints the maximum divergence as 0.8 before projection and still 0.8 after it. What does that suggest?', choices: ['The projection isn\'t doing anything: check that the solve runs and that ∇p is actually subtracted', 'All fine: projection never changes divergence', 'The grid is too fine', 'Gravity is too strong'], answer: 0, explain: 'Projection exists to drive divergence to about 0. If the number doesn\'t move, that step is broken.' },
+      { q: 'The step that should make the velocity divergence-free (the projection) runs, but your test prints the maximum divergence as 0.8 before it and still 0.8 after. What does that suggest?', choices: ['That step isn\'t changing u and v at all: check that it really runs and writes its result back', 'All fine: projection never changes divergence', 'The grid is too fine', 'Gravity is too strong'], answer: 0, explain: 'Projection exists to drive divergence to about 0. If the number doesn\'t move, that step is broken.' },
     ],
   },
   {
@@ -305,7 +305,7 @@ A fluid sim is the same idea with millions of coupled values instead of two.</p>
 <p>The <b>heat equation</b> is the diffusion step of your fluid sim in disguise:
 $$\frac{\partial T}{\partial t} = \alpha\,\frac{\partial^2 T}{\partial x^2}$$
 3Blue1Brown builds it from a <b>discrete</b> picture: a rod as a row of points. Each point warms or cools toward the <b>average of its neighbours</b>. The second derivative measures exactly that difference.</p>
-<p>That's the 1D version of the 5-point Laplacian from <a href="#disc-fd">Grids and finite differences</a>, and of Stam's <code>diffuse()</code> for dye and viscosity.</p>
+<p>That's the 1D version of the 5-point Laplacian from <a href="#math-divcurl">Divergence, curl, Laplacian</a>, and of Stam's <code>diffuse()</code> for dye and viscosity.</p>
 <p>A PDE alone isn't enough: you need <b>initial conditions</b> and <b>boundary conditions</b>. Insulated ends mean no heat flows out, so \(\partial T/\partial x = 0\) at the ends. That's what <code>set_bnd</code> does for density in Stam's code (copy the neighbour value).</p>
 <p>Sine waves are special: their second derivative is proportional to themselves, so a sine profile keeps its shape and just decays exponentially. <b>Higher frequencies decay faster</b>, with rate \(\propto\) frequency². Diffusion kills fine detail first, which is why a viscous sim loses small swirls.</p>`,
     links: [
@@ -351,7 +351,7 @@ $$\frac{\partial T}{\partial t} = \alpha\,\frac{\partial^2 T}{\partial x^2}$$
       { q: 'SPH particles that move with the fluid are which viewpoint?', choices: ['Lagrangian', 'Eulerian', 'Spectral', 'Static'], answer: 0 },
       { q: 'Which has higher viscosity?', choices: ['Honey', 'Water', 'Air', 'They are equal'], answer: 0 },
       { q: 'Kinematic viscosity ν equals…', choices: ['μ / ρ', 'μ · ρ', 'ρ / μ', 'p / ρ'], answer: 0 },
-      { q: 'Your water sloshes like honey. Which knob do you turn first?', choices: ['Lower the viscosity, and check for numerical blur (e.g. too much PIC)', 'Raise gravity', 'Raise the density', 'Lower the frame rate'], answer: 0, explain: 'Viscosity is internal friction. In grid sims the solver itself also adds hidden "numerical" viscosity.' },
+      { q: 'Your water sloshes like honey. Which knob do you turn first?', choices: ['Lower the viscosity, and check for numerical blur (the solver itself can smear motion)', 'Raise gravity', 'Raise the density', 'Lower the frame rate'], answer: 0, explain: 'Viscosity is internal friction. In grid sims the solver itself also adds hidden "numerical" viscosity.' },
       { q: 'You read a smoke-sim tutorial where "density" fades away over time. Can your water\'s density do that?', choices: ['No: in the tank it is real mass, which must stay constant; in smoke sims it means dye concentration', 'Yes, water should slowly fade', 'Only when the board is tilted', 'Only in 3D'], answer: 0, explain: 'Same word, different meaning. Losing water mass in your tank is a bug.' },
     ],
     long: [{
@@ -471,7 +471,7 @@ float u[(N + 2) * (N + 2)];</code></pre>`, choices: ['The row stride must be N +
 $$\Delta t \le C\,\frac{h}{u_{max}}$$
 with Courant number \(C\) around 1.</p>
 <p>Explicit diffusion has an even stricter limit: in 2D roughly \(\Delta t \le h^2/(4\nu)\). That's why Stam solves diffusion <b>implicitly</b>, which is stable for any \(\Delta t\).</p>
-<p><b>Semi-Lagrangian advection</b> (next module) is unconditionally stable too, so Stam's solver never explodes. The trade-off is numerical dissipation: the fluid looks thicker than it should.</p>
+<p><b>Semi-Lagrangian advection</b> (next milestone) is unconditionally stable too, so Stam's solver never explodes. The trade-off is numerical dissipation: the fluid looks thicker than it should.</p>
 <p>On a microcontroller, stability matters: a NaN spreading across the grid ends your demo. Prefer methods that cannot blow up.</p>`,
     links: [
       { label: 'Wikipedia: Courant–Friedrichs–Lewy condition', url: 'https://en.wikipedia.org/wiki/Courant%E2%80%93Friedrichs%E2%80%93Lewy_condition' },
@@ -481,7 +481,7 @@ with Courant number \(C\) around 1.</p>
       { q: 'Cell size h = 0.01, max speed 2, C = 1. Largest stable Δt by CFL?', numeric: 0.005, tol: 0.00001, explain: '0.01 / 2.' },
       { q: 'If max velocity doubles, the CFL timestep limit…', choices: ['Halves', 'Doubles', 'Stays the same', 'Quarters'], answer: 0 },
       { q: 'Why does Stam solve diffusion implicitly?', choices: ['Stable for any timestep', 'It is more accurate', 'It uses less memory', 'It removes divergence'], answer: 0 },
-      { q: 'Main downside of semi-Lagrangian advection?', choices: ['Numerical dissipation (blurring)', 'It explodes at large Δt', 'It needs a MAC grid', 'It cannot handle boundaries'], answer: 0 },
+      { q: 'Why can Stam\'s solver take Δt = 1/30 s without exploding, even when the CFL limit is smaller?', choices: ['Its advection and diffusion steps are built to stay stable for any Δt (at the cost of some blurring)', 'It ignores the CFL condition and hopes', 'It uses double precision', 'It clamps every velocity to zero'], answer: 0, explain: 'Implicit diffusion and semi-Lagrangian advection never overshoot; the price is extra smoothing.' },
       { q: 'Explicit diffusion limit Δt ≤ h²/(4ν). If h halves, the limit becomes…', choices: ['4× smaller', '2× smaller', '2× larger', 'Unchanged'], answer: 0 },
       { q: 'The water is fine when you tilt gently, but turns into NaNs when you shake the board hard. What do you check first?', choices: ['Whether Δt breaks the CFL limit at the higher speeds: clamp velocities or take substeps', 'The display driver', 'Your git tags', 'The gyro bias'], answer: 0, explain: 'Faster water means a smaller stable timestep.' },
       { q: 'Type the C line that sets <code>steps</code>, the number of substeps per frame so each one obeys CFL with C = 1: frame time <code>dt</code>, spacing <code>h</code>, top speed <code>umax</code>. Round up.', typed: loose('steps = (int)ceilf(dt * umax / h);', 'steps = (int)ceilf(umax * dt / h);', 'int steps = (int)ceilf(dt * umax / h);', 'int steps = (int)ceilf(umax * dt / h);', 'steps = ceilf(dt * umax / h);', 'steps = ceilf(umax * dt / h);'), show: 'steps = (int)ceilf(dt * umax / h);', explain: 'Distance moved per frame in cells, rounded up. Keep at least 1.' },
@@ -804,7 +804,7 @@ Pressure comes from an equation of state, e.g. \(p = k(\rho - \rho_0)\). Forces 
     id: 'esp-mem', title: 'Memory: SRAM, PSRAM, budgets',
     topics: ['512 KB internal SRAM versus 8 MB PSRAM: speed and size', 'Working out the bytes for grids, particles and framebuffers', 'Choosing what goes in internal RAM, PSRAM or DMA memory', 'Drawing in strips instead of a full framebuffer', 'heap_caps_malloc with capability flags, and checking for NULL'],
     long: [{
-      prompt: R`<b>Word problem.</b> Plan the memory for a Stam 2D sim at N = 128 (6 float fields of (N+2)²) plus a full-screen 466×466 RGB565 framebuffer. Calculate each size, decide what goes in internal SRAM vs PSRAM, and say what you would change if it does not fit or runs too slowly.`,
+      prompt: R`<b>Word problem.</b> Plan the memory for a 2D grid sim at N = 128 (6 float fields of (N+2)²) plus a full-screen 466×466 RGB565 framebuffer. Calculate each size, decide what goes in internal SRAM vs PSRAM, and say what you would change if it does not fit or runs too slowly.`,
       points: [
         'Sim: 130² × 4 B × 6 = 405,600 B ≈ 396 KB',
         'Framebuffer: 466 × 466 × 2 B = 434,312 B ≈ 424 KB',
@@ -818,7 +818,7 @@ Pressure comes from an equation of state, e.g. \(p = k(\rho - \rho_0)\). Forces 
     body: R`
 <p>Your board (Waveshare ESP32-S3-Touch-AMOLED-1.43): ESP32-S3, dual-core Xtensa LX7 up to 240 MHz, <b>512 KB internal SRAM</b>, <b>8 MB PSRAM</b>, 16 MB flash. (The "-B" variant may differ in screen driver/case; check your exact wiki page.)</p>
 <p><b>Internal SRAM</b> is fast but small, shared with Wi-Fi, stacks, DMA buffers. <b>PSRAM</b> is large but slower, accessed through a cache over SPI (octal). Random access patterns over a large PSRAM array cause cache misses.</p>
-<p>Budget formula for a Stam grid: <code>fields × (N+2)² × 4 bytes</code>. Stam needs 6 float fields (u, v, u0, v0, dens, dens0).</p>
+<p>The sim stores numbers on a square grid of N×N cells plus a border cell on each side, so each <b>field</b> (one number per cell, e.g. horizontal speed) is \((N+2)^2\) floats. Budget formula: <code>fields × (N+2)² × 4 bytes</code>. Stam's solver (milestone 3) needs 6 fields (u, v, u0, v0, dens, dens0).</p>
 <p>Plan: keep hot sim arrays in internal SRAM if they fit, put the framebuffer in PSRAM, or vice versa. Allocate with <code>heap_caps_malloc(size, MALLOC_CAP_SPIRAM)</code> or <code>MALLOC_CAP_INTERNAL</code>.</p>`,
     links: [
       { label: 'Waveshare wiki: ESP32-S3-Touch-AMOLED-1.43', url: 'https://www.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-1.43', note: 'specs, pinout, demos' },
@@ -826,7 +826,7 @@ Pressure comes from an equation of state, e.g. \(p = k(\rho - \rho_0)\). Forces 
       { label: 'ESP-IDF: Support for external RAM (PSRAM)', url: 'https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/api-guides/external-ram.html' },
     ],
     quiz: [
-      { q: 'Stam grid N = 128, 6 float fields of (N+2)². Total size in KB (1 KB = 1024 B), roughly?', numeric: 396, tol: 3, explain: '130² = 16900 × 4 B × 6 = 405600 B ≈ 396 KB.' },
+      { q: 'Sim grid N = 128, 6 float fields of (N+2)². Total size in KB (1 KB = 1024 B), roughly?', numeric: 396, tol: 3, explain: '130² = 16900 × 4 B × 6 = 405600 B ≈ 396 KB.' },
       { q: 'Does that N = 128 grid fit comfortably in 512 KB internal SRAM alongside everything else?', choices: ['No — too tight, use PSRAM or smaller N', 'Yes, easily', 'Only with doubles', 'SRAM is not usable for data'], answer: 0 },
       { q: 'Full-screen RGB565 framebuffer for 466×466: size in KB, roughly?', numeric: 424, tol: 3, explain: '466·466·2 = 434312 B ≈ 424 KB.' },
       { q: 'Which is faster for random access?', choices: ['Internal SRAM', 'PSRAM', 'Flash', 'All equal'], answer: 0 },
@@ -844,7 +844,7 @@ Pressure comes from an equation of state, e.g. \(p = k(\rho - \rho_0)\). Forces 
 <p>The ESP32-S3 has a hardware <b>single-precision FPU</b>. <code>double</code> is done in software and is many times slower. Write <code>1.0f</code>, not <code>1.0</code>, or C promotes to double silently.</p>
 <p><b>Fixed-point</b>: store reals as scaled integers. Q16.16 = 16 integer bits + 16 fraction bits, value = int / 65536. Useful on chips without FPU; on the S3 float is usually fine, but fixed-point int16 data halves memory and enables SIMD.</p>
 <p><b>SIMD</b>: the S3 has 128-bit vector (PIE) instructions; Espressif's <code>esp-dsp</code> library uses them for dot products, FFT, matrix ops.</p>
-<p><b>Dual core + FreeRTOS</b>: <code>xTaskCreatePinnedToCore()</code>. Typical split: sim on one core, display transfer and IMU reads on the other. Or split the grid rows across both cores (needs Jacobi or red-black ordering).</p>
+<p><b>Dual core + FreeRTOS</b>: <code>xTaskCreatePinnedToCore()</code>. Typical split: sim on one core, display transfer and IMU reads on the other. Or split the grid rows across both cores (only works if each update reads last step's values, not ones the other core is writing; see <a href="#stam-project">the pressure solve</a>).</p>
 <p>Speed tips: <code>-O2</code>, put hot functions in IRAM (<code>IRAM_ATTR</code>), 240 MHz CPU clock, avoid division in inner loops (multiply by a precomputed reciprocal).</p>`,
     links: [
       { label: 'ESP-IDF: Maximizing execution speed', url: 'https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/api-guides/performance/speed.html' },
@@ -883,26 +883,25 @@ Pressure comes from an equation of state, e.g. \(p = k(\rho - \rho_0)\). Forces 
   lessons: [
   {
     id: 'disp-screen', title: 'Drawing water on the round AMOLED',
-    topics: ['The 466×466 round AMOLED, SH8601 over QSPI, RGB565', 'Simulating on a small grid and upscaling', 'Masking pixels outside the circle', 'Sending strips by DMA with double buffering', 'How IMU, sim and drawing fit into one frame'],
+    topics: ['The 466×466 round AMOLED, SH8601 over QSPI, RGB565', 'Simulating on a small grid and upscaling', 'Masking pixels outside the circle', 'Sending strips by DMA with double buffering', 'How reading the sensor, stepping the sim and drawing share one frame'],
     long: [{
-      prompt: R`Describe the complete per-frame pipeline on the board, from reading the IMU to updated pixels on the round AMOLED. Say how you'd draw the water, what runs on which core, and where you'd expect the bottlenecks.`,
+      prompt: R`Your sim has just finished a step and holds a 64×64 grid of numbers saying how much water is in each square. Describe how one frame gets from that grid to pixels on the 466×466 round AMOLED: how you colour and upscale it, what you do outside the circle, how strips, DMA and double buffering work together, what runs on which core, and where you'd expect the bottlenecks.`,
       points: [
-        'Read the QMI8658 over I2C: accelerometer (gravity/tilt) and gyro (spin); filter the readings',
-        'Turn them into the gravity vector and spin forces in screen axes',
-        'Run one FLIP step: integrate particles, collisions, particles → grid, pressure solve, grid → particles',
-        'Draw: colour fluid cells (or particle dots) on a black background, upscale to 466×466, mask outside the circle',
-        'Send pixels with DMA over QSPI (SH8601) in strips, double-buffered so the CPU keeps working while a strip transfers',
-        'Core split: e.g. sim on one core, drawing + display transfer + IMU reads on the other, synchronised per frame',
-        'Bottlenecks: pressure iterations, particle count, and display bandwidth (~424 KB per full frame)',
+        'Colour each grid square from its value (black for no water, so air pixels stay off) and convert to RGB565',
+        'Upscale: each square covers about 466 / 64 ≈ 7 × 7 pixels',
+        'Outside the circle: skip those pixels or write black, using each row\'s start and end x from the circle equation',
+        'Fill one strip (e.g. 466 × 40 px) while DMA sends the previous one over QSPI to the SH8601; wait for a transfer to finish before reusing its buffer',
+        'Core split: e.g. the sim on one core, drawing and display transfers on the other, synchronised once per frame',
+        'Bottlenecks: the sim step itself and display bandwidth (~424 KB per full frame); strips keep RAM use small',
       ],
-      related: ['disp-screen', 'imu-forces', 'part-flip', 'esp-compute'],
+      related: ['disp-screen', 'esp-mem', 'esp-compute', 'code-display'],
     }],
     body: R`
 <p><b>Display</b>: 1.43" round AMOLED, 466×466, SH8601 driver over <b>QSPI</b> (4 data lines). Pixel format usually RGB565 (2 bytes/pixel). AMOLED pixels emit light; black pixels are off, so air can simply be black. That saves power and makes the water pop.</p>
-<p><b>Don't simulate at 466×466.</b> Run the grid at e.g. 48–96 cells and upscale. To draw the water, colour each fluid cell (shade by speed or depth for a nicer look), or draw each particle as a small dot.</p>
+<p><b>Don't simulate at 466×466.</b> The sim you build in milestone 2 stores the water as a small <b>grid</b> of numbers, e.g. 48–96 squares (cells) across, each saying how much water is there. To draw it, colour each cell by its value and scale it up, so one cell covers a block of pixels. (In milestone 4 the water becomes particles, and you can also draw each one as a small dot.)</p>
 <p>Send pixels with DMA in strips/chunks via <code>esp_lcd_panel_draw_bitmap()</code>. Double buffer: compute the next strip while the previous transfers.</p>
-<p>The screen is <b>round</b>: the tank <i>is</i> the circle. Mark cells outside it as solid, so water sloshes against the visible edge.</p>
-<p><b>Input</b>: only the <b>QMI8658 IMU</b> (accelerometer + gyroscope, over I2C). The board also has an FT3168 touch controller, but your sim doesn't use it. Next lesson: turning IMU readings into forces.</p>
+<p>The screen is <b>round</b>: the tank <i>is</i> the circle. Pixels outside it are never seen, so skip them (or write black) while filling each strip: for row \(y\), only \(x\) between \(c - \sqrt{r^2 - (y-c)^2}\) and \(c + \sqrt{r^2 - (y-c)^2}\) is visible. The sim will also treat the circle as the tank's wall, so no water hides in the corners (<a href="#code-wall">Code: the round tank wall</a>).</p>
+<p><b>Input</b>: only the <b>QMI8658 IMU</b> (accelerometer + gyroscope, over I2C). The board also has an FT3168 touch controller, but your sim doesn't use it. Milestone 5 turns IMU readings into forces on the water.</p>
 <p><b>LVGL</b> is a GUI library: good for menus/sliders; for the sim itself, drawing directly (or an LVGL canvas) is simpler and faster.</p>`,
     links: [
       { label: 'Waveshare wiki: ESP32-S3-Touch-AMOLED-1.43', url: 'https://www.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-1.43', note: 'SH8601 display and QMI8658 IMU demos' },
@@ -915,7 +914,7 @@ Pressure comes from an equation of state, e.g. \(p = k(\rho - \rho_0)\). Forces 
       { q: 'Which interface drives the AMOLED panel?', choices: ['QSPI', 'I2C', 'UART', 'Parallel RGB'], answer: 0 },
       { q: 'Which interface does the QMI8658 IMU use on this board?', choices: ['I2C', 'QSPI', 'UART', 'USB'], answer: 0 },
       { q: 'Why draw the air as black on this screen?', choices: ['Black AMOLED pixels are switched off: less power, more contrast', 'Black uses fewer bytes', 'The driver requires it', 'Air cannot be coloured'], answer: 0 },
-      { q: 'How to make water respect the round screen edge?', choices: ['Mark cells outside the circle as solid boundary', 'Clip pixels only at draw time', 'Use a smaller timestep', 'Rotate the grid'], answer: 0, explain: 'Clipping only hides water that still flows in the invisible corners.' },
+      { q: 'Pixels outside the round screen are never visible. Cheapest way to handle them while filling a strip?', choices: ['Skip them: for each row, only fill x between the circle\'s left and right edge', 'Draw them anyway and let the panel crop', 'Send a separate mask image every frame', 'Shrink the whole picture to a square inside the circle'], answer: 0, explain: R`Row \(y\) is visible only for \(|x - c| \le \sqrt{r^2 - (y-c)^2}\): work out those two ends once per row.` },
       { q: 'Which part of the board is your sim\'s only input?', choices: ['QMI8658 IMU (accelerometer + gyro)', 'FT3168 touch', 'PCF85063 RTC', 'SH8601'], answer: 0 },
       { q: 'Main benefit of DMA for screen transfers?', choices: ['CPU keeps simulating while pixels are sent', 'Higher colour depth', 'Less RAM', 'Lower resolution'], answer: 0 },
       { q: 'The screen shows a torn picture: half old frame, half new. Likely cause?', choices: ['You change the buffer while DMA is still sending it: double-buffer and wait for each transfer to finish', 'The IMU is noisy', 'A wrong git tag', 'Too few particles'], answer: 0, explain: 'DMA runs in the background, so the buffer must not change until it\'s done.' },
@@ -1690,7 +1689,7 @@ void sim_step(sim_t *s, float dt);
         'Use float and f-suffixed constants (1.0f, sqrtf): double maths is slow on the ESP32-S3, which only has a single-precision FPU',
         'The caller passes in memory (or the sim uses static arrays), so the ESP32 side can allocate with heap_caps_malloc in internal RAM or PSRAM',
         'Desktop: compile with cc -O2 -Wall, write PPM frames, and turn them into a video with ffmpeg; -fsanitize=address catches out-of-bounds writes',
-        'Tests: a test program asserts physical facts (divergence near zero after projection, particle count constant, particles stay inside the circle) and prints PASS/FAIL',
+        'Tests: a test program asserts physical facts (particle count constant, particles stay inside the circle, total water constant) and prints PASS/FAIL',
       ],
       related: ['tool-c', 'esp-mem', 'esp-compute', 'disc-fd'],
     }],
@@ -1712,7 +1711,7 @@ fwrite(rgb, 1, w * h * 3, f);</code></pre>
 <pre><code>cc -O2 -Wall -o sim desktop/main.c components/sim/fluid.c -lm
 cc -g -fsanitize=address -o sim_dbg desktop/main.c components/sim/fluid.c -lm</code></pre>
 <p>The second build stops with a clear report the moment you write past the end of an array, the most common C bug in grid code. On the ESP32 the same bug just corrupts memory silently.</p>
-<p><b>Test physics, not pixels.</b> <code>test/test_sim.c</code> runs the sim for a few steps and checks facts: divergence is near zero after projection, the particle count never changes, every particle is inside the tank. It prints PASS or FAIL, and you paste that into the README.</p>`,
+<p><b>Test physics, not pixels.</b> <code>test/test_sim.c</code> runs the sim for a few steps and checks facts: the particle count never changes, every particle is inside the tank, the total amount of water stays the same. (Milestones 2 and 3 add a divergence test.) It prints PASS or FAIL, and you paste that into the README.</p>`,
     links: [
       { label: "Beej's Guide to C Programming", url: 'https://beej.us/guide/bgc/', note: 'Free, friendly C book; read arrays, pointers, structs' },
       { label: 'CS50 Week 1: C (lecture and notes)', url: 'https://cs50.harvard.edu/x/2024/weeks/1/' },
@@ -1726,7 +1725,7 @@ cc -g -fsanitize=address -o sim_dbg desktop/main.c components/sim/fluid.c -lm</c
       { q: 'Memory for 2000 particles with 4 float arrays (px, py, vx, vy), in bytes?', numeric: 32000, tol: 0, explain: '2000 × 4 arrays × 4 B.' },
       { q: R`What does <code>-fsanitize=address</code> do?`, choices: ['Stops the program with a report when it reads or writes outside an array', 'Makes the program faster', 'Removes unused code', 'Encrypts the binary'], answer: 0 },
       { q: R`Why does <code>components/sim/fluid.c</code> avoid ESP-IDF headers?`, choices: ['So the same file also compiles and runs on the Mac', 'ESP-IDF headers are slow', 'Git cannot store them', 'The grader rejects them'], answer: 0 },
-      { q: 'A good automatic test for the pressure step checks that…', choices: ['Divergence is near zero afterwards', 'The output image looks blue', 'The code compiles', 'The file is under 100 lines'], answer: 0 },
+      { q: 'A good automatic test for the simulation checks that…', choices: ['Something physics says can\'t change (like the particle count) stays the same', 'The output image looks blue', 'The code compiles', 'The file is under 100 lines'], answer: 0 },
       { q: 'Type the command that compiles the desktop sim with -O2 and -Wall into <code>sim</code>.', typed: [/^(cc|gcc|clang) (-O2 -Wall|-Wall -O2) -o sim desktop\/main\.c components\/sim\/fluid\.c -lm$/], show: 'cc -O2 -Wall -o sim desktop/main.c components/sim/fluid.c -lm' },
       { q: R`Spot the bug:<pre><code>#define N 64
 #define IX(i, j) ((i) + (N + 2) * (j))

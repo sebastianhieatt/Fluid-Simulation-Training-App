@@ -12,6 +12,16 @@ node server.js      # then open http://localhost:8000
 
 Progress is saved to `progress.json` in this folder (git ignores it), with a copy in the browser's storage as a backup. The server needs only Node, no installs, and only accepts connections from this computer. `open index.html` still works, but then progress lives only in that browser. The Claude API key always stays in browser storage, never in the file. Math rendering (KaTeX) loads from a CDN, so it needs internet; without it, equations show as raw LaTeX.
 
+### Use it from another computer or phone
+
+Keep one copy running on the Mac and reach it over [Tailscale](https://tailscale.com), so there is still only one `progress.json`:
+
+1. Install Tailscale on the Mac and the other device, signed in to the same account. In the Tailscale admin console's DNS page, turn on MagicDNS and HTTPS certificates.
+2. On the Mac: `ALLOW_HOST=<mac>.<tailnet>.ts.net node server.js`, then in another terminal `tailscale serve --bg 8000`.
+3. On the other device, open `https://<mac>.<tailnet>.ts.net` and paste your Claude API key again (it stays per browser).
+
+The Mac must be awake. Study on one device at a time: each save sends all your progress, so two open tabs overwrite each other; reload to pick up the other device's work. Don't use `tailscale funnel`: it would make the server public, and it has no login.
+
 ## Long answers (AI grading)
 
 Most lessons end with an "Explain it" prompt: either an explanation or a word problem. Click **Claude API key** in the sidebar and paste a key from https://console.anthropic.com. Your answer is then graded by Claude (`claude-opus-5-5`), and you get:
